@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>study-viewer 화면 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Pretendard: 본문 고딕 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* ===== 디자인 토큰 (개발 때 그대로 옮겨 쓸 값) ===== */
+:root {
+  --bg: #FFFFFF;
+  --bg-soft: #F6F8F9;      /* 코드 블록, 메뉴 hover */
+  --ink: #2B3A48;          /* 본문 글자 (남색 도는 진회색, 참고: milooy TIL) */
+  --ink-muted: #6A7785;    /* 날짜, 보조 설명 */
+  --rule: #E5E8EC;         /* 구분선 */
+  --code-bg: #282C34;      /* 코드 블록 (어두운 배경) */
+  --code-ink: #E3E6EB;
+  --inline-code: #476582;
+  --accent: #1E7A4C;       /* 숲 초록 (D-17). 링크, 현재 글, 진행 막대, 공개 상태, 인용문 줄 */
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, white);
+  --accent-line: color-mix(in srgb, var(--accent) 35%, white);
+  --danger: #A33A2C;       /* 오류 */
+  --shadow-panel: 0 0 0 1px var(--rule), 12px 0 32px rgba(29,35,41,.08);
+
+  --font-body: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+
+  /* rem 단위: 기기 기본 글자 크기 설정을 따름 (1rem = 보통 16px) */
+  --text-sm: 0.875rem;
+  --text-base: 1.125rem;   /* 본문 18px (참고 블로그 17~18px) */
+  --text-lg: 1.25rem;
+  --text-xl: 1.875rem;
+  --scale: 1;              /* 글자 크기 조절 단계: 0.9 / 1 / 1.15 / 1.3 */
+  --leading: 1.8;
+  /* 시각 보정: 크고 굵은 제목은 같은 위치에서도 왼쪽으로 튀어 보여서 살짝 안으로 넣음 */
+  --optical-h1: 0.07em;
+  --optical-h2: 0.1em;
+  --optical-h3: 0.06em;
+  --optical-source: 3px;  /* 수정 기록 줄 */
+  --list-inset: 4px;       /* 홈 목록 글자의 왼쪽 여백. 홈 제목들도 여기에 맞춤 */
+  --measure: 680px;        /* 본문 최대 폭 */
+  --header-h: 56px;
+  --panel-w: 320px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading);
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+}
+a { color: var(--accent); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ===== 상단 바 ===== */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  height: var(--header-h);
+  transition: transform .25s ease;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 20px;
+  background: rgba(255,255,255,.94);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--rule);
+}
+.menu-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 12px;
+  border: 1px solid var(--rule); border-radius: 8px;
+  background: var(--bg); cursor: pointer;
+  font-size: var(--text-sm); font-weight: 500;
+}
+.menu-btn:hover { background: var(--bg-soft); }
+/* 읽는 중: 아래로 스크롤하면 상단 바 숨김, 위로 올리면 다시 보임 */
+.topbar.tucked { transform: translateY(-100%); }
+@media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
+/* 읽은 정도 막대 */
+.read-progress {
+  position: fixed; z-index: 25; top: 0; left: 0; height: 3px; width: 0;
+  background: var(--accent); pointer-events: none;
+}
+.menu-btn svg { width: 18px; height: 18px; }
+.site-name { font-weight: 700; font-size: 16px; text-decoration: none; color: var(--ink); }
+.site-name span { color: var(--ink-muted); font-weight: 400; }
+.topbar .spacer { flex: 1; }
+.text-btn {
+  background: none; border: 0; cursor: pointer;
+  font-size: var(--text-sm); color: var(--ink-muted); padding: 6px 8px; border-radius: 6px;
+}
+.text-btn:hover { color: var(--ink); background: var(--bg-soft); }
+.who { font-size: var(--text-sm); color: var(--ink-muted); }
+
+/* ===== 글 목록 패널 (플로팅, 슬라이드) ===== */
+.scrim {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(29,35,41,.18);
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.panel {
+  position: fixed; z-index: 40; top: 0; left: 0; bottom: 0;
+  width: var(--panel-w); max-width: 88vw;
+  background: var(--bg);
+  box-shadow: var(--shadow-panel);
+  transform: translateX(-102%);
+  transition: transform .24s cubic-bezier(.2,.7,.2,1);
+  display: flex; flex-direction: column;
+}
+body.menu-open .panel { transform: none; }
+body.menu-open .scrim { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .panel, .scrim { transition: none; } }
+
+.panel-head {
+  height: var(--header-h); flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px 0 20px; border-bottom: 1px solid var(--rule);
+}
+.panel-head strong { font-size: var(--text-sm); }
+.panel-actions { display: flex; align-items: center; gap: 2px; }
+.panel-head .count { color: var(--ink-muted); font-weight: 400; margin-left: 6px; }
+.icon-btn {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--ink-muted);
+}
+.icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
+.panel-body { overflow-y: auto; padding: 8px 0 32px; }
+
+.folder { padding: 6px 0; }
+.folder > button {
+  width: 100%; display: flex; align-items: center; gap: 6px;
+  padding: 6px 20px; border: 0; background: none; cursor: pointer; text-align: left;
+  font-family: var(--font-code); font-size: 13px; font-weight: 500; color: var(--ink);
+}
+.folder > button .slash { color: var(--ink-muted); }
+.folder > button .n { margin-left: auto; font-variant-numeric: tabular-nums; font-family: var(--font-body); font-size: 12px; color: var(--ink-muted); }
+.folder > button .chev { width: 14px; height: 14px; color: var(--ink-muted); transition: transform .15s; }
+.folder.closed > button .chev { transform: rotate(-90deg); }
+.folder.closed ul { display: none; }
+.folder ul { list-style: none; margin: 0; padding: 0 0 0 0; }
+.folder li a {
+  display: block;
+  padding: 5px 20px 5px 40px;
+  font-size: var(--text-sm); line-height: 1.5; color: var(--ink); text-decoration: none;
+  border-left: 2px solid transparent;
+}
+.folder li a:hover { background: var(--bg-soft); }
+.folder li a[aria-current="page"] {
+  background: var(--accent-soft); color: var(--accent); font-weight: 600; border-left-color: var(--accent);
+}
+/* 비공개 표시: 제목 끝에 바로 붙임. 제목이 두 줄이 되면 마지막 줄 끝에 붙음 */
+.folder li a .lock { display: inline-block; width: .85em; height: .85em; margin-left: .35em; vertical-align: -0.08em; color: var(--ink-muted); }
+
+/* 메뉴 고정: 넓은 화면에서 사이드바처럼 계속 보이게 */
+.pin-btn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+@media (min-width: 1100px) {
+  body.menu-pinned .panel { transform: none; top: var(--header-h); box-shadow: 1px 0 0 var(--rule); transition: none; }
+  body.menu-pinned .scrim { display: none; }
+  body.menu-pinned main { padding-left: calc(var(--panel-w) + 20px); }
+  body.menu-pinned #closeBtn { display: none; }
+  body.menu-pinned .panel-head { height: 48px; }
+}
+@media (max-width: 1099px) { .pin-btn { display: none; } }
+.panel-foot {
+  margin-top: auto; flex: none; padding: 12px 20px; border-top: 1px solid var(--rule);
+  font-size: 12px; color: var(--ink-muted); line-height: 1.5;
+}
+.panel-foot code { font-family: var(--font-code); }
+
+/* ===== 본문 ===== */
+main { padding: 56px 20px 120px; }
+.article {
+  max-width: var(--measure); margin: 0 auto;
+  font-size: calc(var(--text-base) * var(--scale));
+}
+.crumb a.cat { color: var(--accent); }
+/* 글자 크기 조절 버튼 */
+.size-ctl { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.size-ctl button {
+  height: 32px; min-width: 38px; padding: 0 8px; border: 0; background: var(--bg); cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--ink);
+}
+.size-ctl button + button { border-left: 1px solid var(--rule); }
+.size-ctl button:hover:not(:disabled) { background: var(--bg-soft); }
+.size-ctl button:disabled { color: #B8C0C8; cursor: default; }
+.size-ctl button.big { font-size: 15px; }
+.crumb {
+  font-family: var(--font-code); font-size: 13px; color: var(--ink-muted); margin: 0 0 12px;
+}
+.crumb a { color: inherit; text-decoration: none; }
+.crumb a:hover { color: var(--accent); }
+.article h1 { padding-left: var(--optical-h1); font-size: calc(var(--text-xl) * var(--scale)); line-height: 1.35; font-weight: 700; margin: 0 0 16px; letter-spacing: -0.01em; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-sm); color: var(--ink-muted); }
+.meta dt { display: inline; }
+.meta dd { display: inline; margin: 0 0 0 6px; color: var(--ink); }
+
+.share {
+  margin: 24px 0 0; padding: 14px 16px;
+  border: 1px solid var(--rule); border-radius: 10px;
+  display: flex; align-items: center; gap: 14px;
+}
+.share p { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--ink-muted); }
+.share p strong { display: block; color: var(--ink); font-weight: 600; }
+.switch { margin-left: auto; position: relative; width: 44px; height: 26px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch .track { position: absolute; inset: 0; border-radius: 999px; background: #C9D0D6; transition: background .15s; }
+.switch .track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.share.is-public { border-color: var(--accent); background: var(--accent-soft); }
+
+.body { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--rule); }
+.body h2 {
+  font-size: 1.3em; margin: 3.2em 0 .8em; line-height: 1.4;
+  padding-left: var(--optical-h2);
+  padding-bottom: 6px; border-bottom: 1px solid var(--rule);
+  position: relative; scroll-margin-top: calc(var(--header-h) + 16px);
+}
+.body h2 .anchor {
+  position: absolute; left: -0.9em; top: 0; padding-right: .2em;
+  color: var(--accent); text-decoration: none; opacity: 0; font-weight: 500;
+}
+.body h2:hover .anchor, .body h2 .anchor:focus { opacity: 1; }
+.body h3 { font-size: 1.1em; margin: 2.2em 0 .6em; line-height: 1.45; padding-left: var(--optical-h3); }
+.body p { margin: 0 0 1.4em; }
+.body ul, .body ol { padding-left: 1.4em; margin: 0 0 1.4em; }
+.body li::marker { color: var(--ink-muted); }
+.body li + li { margin-top: .3em; }
+.body a { text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+.body a:hover { text-decoration-color: var(--accent); }
+.body strong { font-weight: 650; }
+.body blockquote {
+  margin: 0 0 1.4em; padding: .6em 1em;
+  border-left: 3px solid var(--accent); background: var(--accent-soft);
+  border-radius: 0 6px 6px 0; color: var(--ink);
+}
+.body :not(pre) > code {
+  font-family: var(--font-code); font-size: .86em; color: var(--inline-code);
+  background: rgba(27,31,35,.05); border-radius: 4px; padding: 2px 6px;
+}
+.body pre {
+  position: relative;
+  margin: 0 0 22px; padding: 20px 20px 18px; overflow-x: auto;
+  background: var(--code-bg); color: var(--code-ink); border-radius: 8px;
+  font-family: var(--font-code); font-size: .82em; line-height: 1.7;
+}
+.body pre .lang {
+  position: absolute; top: 6px; right: 12px;
+  font-size: 11px; color: rgba(255,255,255,.4);
+}
+/* 코드 하이라이팅 색 (어두운 테마, One Dark 계열) */
+.tk-cmt { color: #7F848E; font-style: italic; }
+.tk-kw  { color: #C678DD; }
+.tk-str { color: #98C379; }
+.tk-fn  { color: #61AFEF; }
+.tk-num { color: #D19A66; }
+
+.body.plain { white-space: pre-wrap; font-family: var(--font-body); }
+
+.next-prev {
+  margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--rule);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+.next-prev a { text-decoration: none; color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
+.next-prev a small { display: block; color: var(--ink-muted); }
+.next-prev a:hover strong { color: var(--accent); }
+.next-prev .next { text-align: right; }
+
+/* ===== 원본 링크 · 수정 기록 ===== */
+.source {
+  margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px;
+  font-size: var(--text-sm); line-height: 1.6;
+}
+.source details { flex: 1 1 260px; }
+/* 펼침 삼각형(▶)이 글자 앞에 붙어 왼쪽으로 튀어 보여서 살짝 안으로 */
+.source { padding-left: var(--optical-source); }
+.source summary { cursor: pointer; color: var(--ink-muted); width: fit-content; }
+.source summary:hover { color: var(--ink); }
+.gh-link { color: var(--ink-muted); }
+.gh-link:hover { color: var(--accent); }
+.history { list-style: none; margin: 8px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--rule); }
+.history li { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 12px; padding: 3px 0; }
+.history time { color: var(--ink-muted); }
+.history code { font-family: var(--font-code); font-size: 12px; color: var(--ink-muted); }
+
+/* 이어 읽기 알림 */
+.resume-toast {
+  position: fixed; z-index: 50; left: 50%; bottom: 72px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 16px; border-radius: 10px;
+  background: var(--ink); color: #fff; font-size: var(--text-sm); white-space: nowrap;
+}
+.resume-toast button { border: 0; background: rgba(255,255,255,.14); color: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.resume-toast button:hover { background: rgba(255,255,255,.24); }
+
+.kbd-hint { margin: 16px 0 0; font-size: 13px; color: var(--ink-muted); text-align: center; }
+kbd {
+  font-family: var(--font-code); font-size: 12px; padding: 1px 6px;
+  border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; background: var(--bg);
+}
+@media (hover: none) { .kbd-hint { display: none; } } /* 터치 기기에선 숨김 */
+
+/* ===== 홈 ===== */
+.resume-card {
+  display: grid; gap: 2px; padding: 20px 22px; margin-bottom: 40px;
+  border: 1px solid var(--rule); border-radius: 12px; text-decoration: none; color: var(--ink);
+}
+.resume-card:hover { border-color: var(--accent); }
+.resume-card small { color: var(--accent); font-weight: 600; font-size: var(--text-sm); }
+.resume-card strong { font-size: 1.25em; line-height: 1.45; }
+.resume-card .path { font-family: var(--font-code); font-size: 12px; color: var(--ink-muted); }
+.progress { display: block; height: 4px; margin-top: 12px; border-radius: 4px; background: var(--bg-soft); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); }
+.home-h { padding-left: var(--list-inset); font-size: var(--text-sm); font-weight: 600; color: var(--ink-muted); margin: 0 0 8px; }
+.home .recent { margin-bottom: 40px; }
+.home h1 { font-size: var(--text-xl); margin: 0 0 6px; padding-left: calc(var(--list-inset) + var(--optical-h1)); }
+.home .lede { color: var(--ink-muted); margin: 0 0 40px; padding-left: var(--list-inset); }
+.recent { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.recent li { border-bottom: 1px solid var(--rule); }
+.recent a {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: baseline;
+  padding: 16px var(--list-inset); text-decoration: none; color: var(--ink);
+}
+.recent a:hover strong { color: var(--accent); }
+.recent strong { font-weight: 600; }
+.recent .path { grid-column: 1; font-family: var(--font-code); font-size: 12px; color: var(--ink-muted); }
+.recent time { grid-row: 1 / span 2; grid-column: 2; font-size: var(--text-sm); color: var(--ink-muted); }
+
+/* ===== 로그인 ===== */
+.login { max-width: 360px; margin: 40px auto 0; }
+.login h1 { font-size: 24px; margin: 0 0 6px; padding-left: var(--optical-h1); }
+.login .lede { color: var(--ink-muted); font-size: var(--text-sm); margin: 0 0 28px; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: var(--text-sm); font-weight: 500; margin-bottom: 6px; }
+.field input {
+  width: 100%; height: 44px; padding: 0 12px; font: inherit; font-size: 16px;
+  border: 1px solid #C9D0D6; border-radius: 8px; background: var(--bg);
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.primary {
+  width: 100%; height: 46px; border: 0; border-radius: 8px; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 600;
+}
+.primary:hover { background: color-mix(in srgb, var(--accent) 85%, black); }
+.form-error {
+  margin: 0 0 16px; padding: 10px 12px; border-radius: 8px;
+  background: #FBEDEA; color: var(--danger); font-size: var(--text-sm); line-height: 1.5;
+}
+.login .note { margin-top: 20px; font-size: 13px; color: var(--ink-muted); line-height: 1.6; }
+
+/* ===== 빈 화면 / 오류 ===== */
+.state { max-width: 440px; margin: 64px auto 0; text-align: center; }
+.state .glyph { font-family: var(--font-code); font-size: 15px; color: var(--ink-muted); margin-bottom: 16px; }
+.state h1 { font-size: 22px; margin: 0 0 8px; }
+.state p { color: var(--ink-muted); margin: 0 0 24px; font-size: 15px; line-height: 1.7; }
+.ghost {
+  display: inline-flex; align-items: center; height: 40px; padding: 0 16px;
+  border: 1px solid var(--rule); border-radius: 8px; text-decoration: none; color: var(--ink);
+  font-size: var(--text-sm); font-weight: 500; background: var(--bg); cursor: pointer;
+}
+.ghost:hover { background: var(--bg-soft); }
+
+/* 불러오는 중 (뼈대 화면) */
+.skel { background: linear-gradient(90deg, var(--bg-soft), #EDF0F2, var(--bg-soft)); background-size: 200% 100%; border-radius: 6px; animation: sh 1.4s linear infinite; }
+@keyframes sh { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* ===== 모바일 ===== */
+@media (max-width: 640px) {
+  :root { --text-base: 1.0625rem; --text-xl: 1.5625rem; }
+  .who { display: none; }
+  .topbar { padding: 0 12px; }
+  .menu-btn .label { display: none; }
+  .site-name span { display: none; }
+  main { padding: 32px 16px 96px; }
+  .share { flex-wrap: wrap; }
+  .panel { width: 100vw; max-width: none; }
+  .next-prev { grid-template-columns: 1fr; }
+  .next-prev .next { text-align: left; }
+}
+
+/* ===== 시안 전용 조작바 (실제 화면 아님) ===== */
+.mock-bar {
+  position: fixed; z-index: 100; right: 16px; bottom: 16px; max-width: calc(100vw - 32px);
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 8px 10px; border: 1.5px dashed #9AA4AD; border-radius: 10px;
+  background: #FFFDF5; font-size: 12px;
+}
+.mock-bar b { color: #7A6A2A; margin-right: 4px; }
+.mock-bar button { border: 1px solid #D8D2B8; background: #fff; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+.mock-bar button[aria-pressed="true"] { background: #7A6A2A; color: #fff; border-color: #7A6A2A; }
+.screen { display: none; }
+.screen.on { display: block; }
+</style>
+</head>
+<body>
+
+<!-- 상단 바 (모든 화면 공통) -->
+<header class="topbar">
+  <button class="menu-btn" id="menuBtn" aria-controls="panel" aria-expanded="false" data-needs-menu>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <span class="label">글 목록</span>
+  </button>
+  <a class="site-name" href="#home">study-viewer <span id="ownerLabel">/ 홍길동</span></a>
+  <div class="spacer"></div>
+  <div class="size-ctl" role="group" aria-label="글자 크기">
+    <button id="sizeDown" aria-label="글자 작게">가-</button>
+    <button id="sizeUp" class="big" aria-label="글자 크게">가+</button>
+  </div>
+  <span class="who" id="who">홍길동</span>
+  <button class="text-btn" id="authBtn">로그아웃</button>
+</header>
+
+<!-- 글 목록 패널 -->
+<div class="scrim" id="scrim"></div>
+<nav class="panel" id="panel" aria-label="글 목록">
+  <div class="panel-head">
+    <strong>글 목록<span class="count" id="countLabel">9개</span></strong>
+    <span class="panel-actions">
+    <button class="icon-btn pin-btn" id="pinBtn" aria-pressed="false" aria-label="글 목록 고정" title="넓은 화면에서 글 목록을 계속 띄워 두기">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg>
+    </button>
+    <button class="icon-btn" id="closeBtn" aria-label="글 목록 닫기">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    </span>
+  </div>
+  <div class="panel-body" id="tree"></div>
+  <div class="panel-foot" id="panelFoot">저장소 <code>my-id/my-til</code><br>마지막 반영 3분 전</div>
+</nav>
+
+<main>
+  <!-- 1. 글 보기 -->
+  <section class="screen" data-screen="note">
+    <article class="article">
+      <p class="crumb"><a class="cat" href="#home">git</a> / reflog.md</p>
+      <h1>reflog로 잃어버린 커밋 되찾기</h1>
+      <dl class="meta">
+        <div><dt>작성</dt><dd>2026년 10월 2일</dd></div>
+        <div><dt>수정</dt><dd>2026년 11월 14일</dd></div>
+        <div data-owner-only><dt>마지막으로 읽음</dt><dd>3일 전, 6번째 읽기</dd></div>
+      </dl>
+
+      <div class="source" data-owner-only>
+        <details>
+          <summary>수정 기록 3개</summary>
+          <ol class="history">
+            <li><time>11월 14일</time><span>reflog 보관 기간 메모 추가</span><code>4e1a9c2</code></li>
+            <li><time>10월 5일</time><span>예시 명령어 오타 수정</span><code>b72d0f1</code></li>
+            <li><time>10월 2일</time><span>reflog 정리</span><code>a90c3e7</code></li>
+          </ol>
+        </details>
+        <a class="gh-link" href="#note">GitHub에서 원본 보기</a>
+      </div>
+
+      <div class="share" id="share" data-owner-only>
+        <p id="shareText"><strong>비공개 글</strong>나만 볼 수 있어요. 공개하면 로그인하지 않은 사람도 읽을 수 있어요.</p>
+        <label class="switch" aria-label="이 글 공개하기">
+          <input type="checkbox" id="pubToggle"><span class="track"></span>
+        </label>
+      </div>
+
+      <div class="body">
+        <p>작업하던 브랜치에서 <code>git reset --hard</code>를 잘못 실행했다. 방금 만든 커밋 두 개가 <code>git log</code>에서 사라졌다. 처음에는 다시 작성해야 하나 싶었는데, Git은 생각보다 쉽게 아무것도 지우지 않는다. 커밋 자체는 저장소 안에 그대로 남아 있고, 단지 그 커밋을 가리키는 이름(브랜치)이 다른 곳으로 옮겨 갔을 뿐이다.</p>
+        <p>사라진 커밋을 찾는 열쇠가 <strong>reflog</strong>(reference log, 참조 기록)다. HEAD나 브랜치가 어느 커밋을 가리켰는지, 그 위치가 바뀔 때마다 한 줄씩 기록해 둔 일지라고 생각하면 된다. 커밋, reset, checkout, rebase, merge처럼 HEAD를 움직이는 명령은 전부 여기에 남는다.</p>
+
+        <h2 id="h-view"><a class="anchor" href="#h-view" aria-hidden="true">#</a>기록 보기</h2>
+        <p>가장 기본은 그냥 <code>git reflog</code>다. 최신 기록이 맨 위에 오고, 각 줄은 <em>그 시점의 커밋 해시</em>, <em>몇 번째 전인지</em>, <em>무슨 일이 있었는지</em> 순서로 보여 준다.</p>
+        <pre><span class="lang">bash</span><span class="tk-fn">git</span> reflog
+<span class="tk-cmt"># a1b2c3d HEAD@{0}: reset: moving to HEAD~2</span>
+<span class="tk-cmt"># 9f8e7d6 HEAD@{1}: commit: 로그인 화면 추가</span>
+<span class="tk-cmt"># 5c4b3a2 HEAD@{2}: commit: 로그인 폼 검증</span>
+<span class="tk-cmt"># a1b2c3d HEAD@{3}: checkout: moving from main to feature/login</span></pre>
+        <p>맨 위 줄이 방금 실행한 reset이고, 바로 아래 <code>HEAD@{1}</code>이 reset 직전의 위치다. 사라졌다고 생각한 커밋 <code>9f8e7d6</code>이 그대로 보인다. 여기까지 확인하면 일단 안심해도 된다.</p>
+        <p><code>HEAD@{1}</code> 같은 이름은 해시 대신 쓸 수 있는 별명이다. 숫자 대신 시간도 쓸 수 있어서 <code>HEAD@{2.hours.ago}</code>처럼 "두 시간 전의 HEAD"를 가리킬 수도 있다. 기록이 길어서 찾기 어려울 때는 <code>git log -g</code>로 보면 커밋 메시지와 날짜까지 일반 log 모양으로 펼쳐 준다.</p>
+
+        <h3>브랜치마다 따로 보기</h3>
+        <p>reflog는 HEAD뿐 아니라 브랜치마다 따로 있다. 여러 브랜치를 오가며 작업했다면 HEAD 기록에 이것저것 섞여 있어서 헷갈리는데, 이럴 때는 브랜치 이름을 붙여서 그 브랜치의 기록만 본다.</p>
+        <pre><span class="lang">bash</span><span class="tk-fn">git</span> reflog show feature/login</pre>
+
+        <h2 id="h-undo"><a class="anchor" href="#h-undo" aria-hidden="true">#</a>되돌리기</h2>
+        <p>돌아갈 위치를 찾았으면 방법은 두 가지다. 지금 브랜치를 그 위치로 되돌리거나, 그 위치에 새 브랜치를 만들어 살려 두거나.</p>
+        <pre><span class="lang">bash</span><span class="tk-cmt"># 1) 지금 브랜치를 reset 이전으로</span>
+<span class="tk-fn">git</span> reset --hard HEAD@{<span class="tk-num">1</span>}
+
+<span class="tk-cmt"># 2) 지금 브랜치는 그대로 두고, 새 브랜치로 살려 두기</span>
+<span class="tk-fn">git</span> switch -c rescue <span class="tk-str">9f8e7d6</span></pre>
+        <p>확신이 없을 때는 두 번째 방법이 안전하다. 새 브랜치는 아무것도 덮어쓰지 않으니, 살린 내용을 천천히 확인한 뒤 필요한 커밋만 가져오면 된다. 첫 번째 방법은 <code>--hard</code>라서 아직 커밋하지 않은 변경이 있다면 그것까지 사라진다. 실행 전에 <code>git status</code>로 작업 중인 파일이 없는지 꼭 확인한다.</p>
+
+        <h3>rebase를 잘못했을 때</h3>
+        <p>rebase도 결국 HEAD를 옮기는 작업이라 reflog에 남는다. 다만 rebase는 커밋을 하나씩 다시 쌓기 때문에 기록이 여러 줄 생긴다. <code>rebase (start)</code>라고 적힌 줄 바로 아래가 rebase 직전 위치다. 방금 끝낸 rebase라면 Git이 직전 위치를 <code>ORIG_HEAD</code>에 따로 저장해 두므로 이걸 써도 된다.</p>
+        <pre><span class="lang">bash</span><span class="tk-fn">git</span> reset --hard ORIG_HEAD</pre>
+
+        <h3>브랜치를 지워 버렸을 때</h3>
+        <p><code>git branch -D</code>로 브랜치를 지우면 그 브랜치의 reflog도 같이 지워진다. 하지만 HEAD의 reflog는 남아 있다. 지운 브랜치에서 마지막으로 작업한 커밋을 HEAD 기록에서 찾으면 된다. 브랜치를 지울 때 터미널에 <code>Deleted branch feature/login (was 9f8e7d6)</code>처럼 해시를 보여 주니, 그 메시지가 아직 화면에 있다면 더 빠르다.</p>
+
+        <h2 id="h-note"><a class="anchor" href="#h-note" aria-hidden="true">#</a>주의할 점</h2>
+        <ul>
+          <li>reflog는 <strong>내 컴퓨터에만</strong> 있다. push되지 않고, 다른 사람의 저장소나 새로 clone한 저장소에는 내 기록이 없다.</li>
+          <li>기록은 영원하지 않다. 기본 설정에서 어느 브랜치에서도 닿지 않는 커밋의 기록은 <strong>30일</strong>, 나머지는 90일이 지나면 <code>git gc</code>(저장소 청소)가 정리한다. 사고가 났으면 빨리 찾을수록 좋다.</li>
+          <li>커밋한 적 없는 변경은 reflog에도 없다. reflog는 커밋의 위치를 기록할 뿐이라, 한 번도 커밋하지 않은 파일 수정은 되살릴 수 없다.</li>
+        </ul>
+        <blockquote>다른 사람과 같이 쓰는 브랜치에서는 reset 대신 revert를 쓰자. reset은 기록을 고쳐 쓰고, revert는 "되돌리는 커밋"을 새로 쌓는다.</blockquote>
+
+        <h2 id="h-sum"><a class="anchor" href="#h-sum" aria-hidden="true">#</a>정리</h2>
+        <ol>
+          <li>당황하지 말고 <code>git reflog</code>로 기록을 본다.</li>
+          <li>사고 직전 위치(<code>HEAD@{n}</code>)를 찾는다.</li>
+          <li>확실하면 <code>reset --hard</code>, 애매하면 새 브랜치로 살린다.</li>
+        </ol>
+        <p>Git에서 커밋은 생각보다 잘 사라지지 않는다. 대부분은 "가리키는 이름을 잃어버린 것"일 뿐이고, reflog가 그 이름을 다시 찾아 준다. 그래서 겁내지 말고 자주 커밋해 두는 습관이 결국 가장 좋은 안전장치다.</p>
+      </div>
+
+      <nav class="next-prev" aria-label="같은 분류의 다른 글">
+        <a href="#note" class="prev"><small>이전 글</small><strong>브랜치 이름 바꾸기</strong></a>
+        <a href="#note" class="next"><small>다음 글</small><strong>rebase와 merge 차이</strong></a>
+      </nav>
+      <p class="kbd-hint">키보드 <kbd>←</kbd> <kbd>→</kbd> 로도 넘길 수 있어요</p>
+    </article>
+  </section>
+
+  <!-- 1-b. 글 보기 (.txt) -->
+  <section class="screen" data-screen="txt">
+    <article class="article">
+      <p class="crumb"><a href="#home">terminal</a> / basic-commands.txt</p>
+      <h1>basic-commands</h1>
+      <dl class="meta">
+        <div><dt>작성</dt><dd>2026년 9월 18일</dd></div>
+        <div><dt>수정</dt><dd>2026년 9월 18일</dd></div>
+      </dl>
+      <div class="body plain">pwd   지금 있는 폴더 경로
+ls -al   숨김 파일까지 자세히 보기
+cd ..   한 단계 위 폴더로
+
+mkdir -p a/b/c   중간 폴더까지 한 번에 만들기
+
+* .txt 파일은 마크다운으로 꾸미지 않고 줄바꿈만 그대로 보여준다.
+* 첫 줄에 "# 제목"이 없어서 파일 이름이 제목이 됐다.</div>
+    </article>
+  </section>
+
+  <!-- 2. 홈 (최근 글) -->
+  <section class="screen" data-screen="home">
+    <div class="article home">
+      <!-- 주인 홈: 이어 읽기 → 최근 읽은 글 → 최근 수정된 글 -->
+      <div data-owner-only>
+        <a class="resume-card" href="#note" data-open-note>
+          <small>이어 읽기</small>
+          <strong>reflog로 잃어버린 커밋 되찾기</strong>
+          <span class="path">git/reflog.md</span>
+          <span class="progress" aria-label="60% 읽음"><span style="width:60%"></span></span>
+        </a>
+        <h2 class="home-h">최근 읽은 글</h2>
+        <ul class="recent" id="recentRead"></ul>
+        <h2 class="home-h">최근 수정된 글</h2>
+      </div>
+      <div data-visitor-only>
+        <h1>홍길동의 공개 메모</h1>
+        <p class="lede">공부하며 정리한 메모 중 공개한 글이에요. 분류별로 보려면 글 목록을 여세요.</p>
+      </div>
+      <ul class="recent" id="recent"></ul>
+    </div>
+  </section>
+
+  <!-- 3. 로그인 -->
+  <section class="screen" data-screen="login">
+    <div class="login">
+      <h1>로그인</h1>
+      <p class="lede">로그인하면 비공개 글까지 모두 볼 수 있어요.</p>
+      <p class="form-error" id="loginErr" hidden>아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.</p>
+      <form onsubmit="event.preventDefault(); document.getElementById('loginErr').hidden=false;">
+        <div class="field"><label for="uid">아이디</label><input id="uid" autocomplete="username"></div>
+        <div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password"></div>
+        <button class="primary" type="submit">로그인</button>
+      </form>
+      <p class="note">계정은 관리자가 만들어 드려요. 둘러보기만 할 거라면 <a href="#home" data-go="visitor">공개 글 보기</a>로 가세요.</p>
+    </div>
+  </section>
+
+  <!-- 4. 상태 화면들 -->
+  <section class="screen" data-screen="notfound">
+    <div class="state">
+      <div class="glyph">404</div>
+      <h1>볼 수 없는 글이에요</h1>
+      <p>글이 없거나 비공개 글이에요. 주소가 맞는지 확인하거나, 글 주인이라면 로그인하세요.</p>
+      <a class="ghost" href="#home">공개 글 목록으로</a>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="empty">
+    <div class="state">
+      <div class="glyph">my-til/ (비어 있음)</div>
+      <h1 id="emptyTitle">아직 공개한 글이 없어요</h1>
+      <p id="emptyText">글 주인이 공개로 바꾼 글이 여기에 나타나요.</p>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="error">
+    <div class="state">
+      <div class="glyph">GitHub ✕</div>
+      <h1>저장소를 불러오지 못했어요</h1>
+      <p>GitHub에서 응답이 없어요. 잠시 뒤 다시 시도해 주세요. 계속 안 되면 저장소 연결 설정(토큰)을 확인하세요.</p>
+      <button class="ghost">다시 불러오기</button>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="loading">
+    <div class="article" aria-busy="true" aria-label="글을 불러오는 중">
+      <div class="skel" style="width:120px;height:14px;margin-bottom:16px"></div>
+      <div class="skel" style="width:70%;height:32px;margin-bottom:16px"></div>
+      <div class="skel" style="width:240px;height:14px;margin-bottom:56px"></div>
+      <div class="skel" style="height:14px;margin-bottom:12px"></div>
+      <div class="skel" style="height:14px;margin-bottom:12px"></div>
+      <div class="skel" style="width:60%;height:14px;margin-bottom:12px"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 시안 조작바: 실제 서비스에는 없음 -->
+<div class="mock-bar" role="group" aria-label="시안 화면 선택">
+  <b>시안</b>
+  <button data-role="owner" aria-pressed="true">주인</button>
+  <button data-role="visitor" aria-pressed="false">방문자</button>
+  <span style="width:8px"></span>
+  <button data-show="note">글(.md)</button>
+  <button data-show="txt">글(.txt)</button>
+  <button data-show="home">홈</button>
+  <button data-show="login">로그인</button>
+  <button data-show="loading">불러오는 중</button>
+  <button data-show="empty">빈 목록</button>
+  <button data-show="notfound">404</button>
+  <button data-show="error">오류</button>
+</div>
+<div class="read-progress" id="readProgress" aria-hidden="true"></div>
+
+<script>
+const notes = [
+  { f: "docker", items: [["volume.md", "볼륨으로 데이터 남기기", true, "11월 10일"]] },
+  { f: "git", items: [
+      ["branch.md", "브랜치 이름 바꾸기", true, "11월 12일"],
+      ["reflog.md", "reflog로 잃어버린 커밋 되찾기", false, "11월 14일", true],
+      ["rebase.md", "rebase와 merge 차이", false, "11월 3일"] ] },
+  { f: "javascript", items: [
+      ["closure.md", "클로저가 값을 기억하는 방법", true, "10월 28일"],
+      ["event-loop.md", "이벤트 루프 그림으로 보기", false, "10월 21일"],
+      ["optional-chaining.md", "?. 연산자", false, "10월 2일"] ] },
+  { f: "terminal", items: [["basic-commands.txt", "basic-commands", false, "9월 18일"]] },
+];
+let role = "owner", screen = "note";
+const lock = '<svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+
+const toNum = s => { const m = s.match(/(\d+)월 (\d+)일/); return m ? m[1] * 100 + +m[2] : 0; };
+function visible() {
+  return notes.map(g => ({ f: g.f, items: g.items.filter(i => role === "owner" || i[2]) }))
+              .filter(g => g.items.length);
+}
+function render() {
+  const groups = visible();
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  document.getElementById("countLabel").textContent = total + "개";
+  document.getElementById("tree").innerHTML = groups.map(g => `
+    <div class="folder">
+      <button aria-expanded="true">${chev}${g.f}<span class="slash">/</span><span class="n">${g.items.length}</span></button>
+      <ul>${g.items.map(i => `<li><a href="#note" ${i[4] ? 'aria-current="page"' : ""}>${i[1]}${role === "owner" && !i[2] ? lock : ""}</a></li>`).join("")}</ul>
+    </div>`).join("");
+  document.querySelectorAll(".folder > button").forEach(b => b.onclick = () => {
+    const f = b.parentElement; f.classList.toggle("closed");
+    b.setAttribute("aria-expanded", !f.classList.contains("closed"));
+  });
+
+  const flat = groups.flatMap(g => g.items.map(i => ({ ...i, f: g.f })));
+  const row = (i, when) => `<li><a href="#note"><strong>${i[1]}</strong><span class="path">${i.f}/${i[0]}</span><time>${when}</time></a></li>`;
+  const byMod = [...flat].sort((a, b) => toNum(b[3]) - toNum(a[3]));
+  document.getElementById("recent").innerHTML = byMod.slice(0, role === "owner" ? 4 : 8).map(i => row(i, i[3] + " 수정")).join("");
+  const readAgo = ["오늘", "어제", "3일 전", "지난주"];
+  document.getElementById("recentRead").innerHTML =
+    [flat[4], flat[1], flat[7], flat[0]].filter(Boolean).map((i, n) => row(i, readAgo[n] + " 읽음")).join("");
+
+  const owner = role === "owner";
+  document.querySelectorAll("[data-owner-only]").forEach(el => el.hidden = !owner);
+  document.querySelectorAll("[data-visitor-only]").forEach(el => el.hidden = owner);
+  document.getElementById("who").hidden = !owner;
+  document.getElementById("authBtn").textContent = owner ? "로그아웃" : "로그인";
+  document.getElementById("panelFoot").hidden = !owner;
+  document.getElementById("emptyTitle").textContent = owner ? "저장소에 글이 없어요" : "아직 공개한 글이 없어요";
+  document.getElementById("emptyText").innerHTML = owner
+    ? "연결된 저장소에 .md 또는 .txt 파일을 push하면 몇 초 안에 여기에 나타나요."
+    : "글 주인이 공개로 바꾼 글이 여기에 나타나요.";
+
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.dataset.screen === screen));
+  const noMenu = screen === "login";
+  document.getElementById("menuBtn").style.visibility = noMenu ? "hidden" : "";
+  document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === role));
+  dispatchEvent(new Event("scroll"));
+  document.querySelectorAll("[data-show]").forEach(b => b.setAttribute("aria-pressed", b.dataset.show === screen));
+}
+
+const menuBtn = document.getElementById("menuBtn");
+function setMenu(open) {
+  document.body.classList.toggle("menu-open", open);
+  menuBtn.setAttribute("aria-expanded", open);
+  if (open) document.getElementById("closeBtn").focus(); else menuBtn.focus();
+}
+menuBtn.onclick = () => setMenu(true);
+document.getElementById("closeBtn").onclick = () => setMenu(false);
+document.getElementById("scrim").onclick = () => setMenu(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("menu-open")) setMenu(false); });
+const pinned = () => document.body.classList.contains("menu-pinned") && innerWidth >= 1100;
+document.getElementById("tree").addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  e.preventDefault();
+  if (!pinned()) setMenu(false);
+  screen = "note"; render(); window.scrollTo(0, 0);
+});
+const pinBtn = document.getElementById("pinBtn");
+pinBtn.onclick = () => {
+  const on = !document.body.classList.contains("menu-pinned");
+  document.body.classList.toggle("menu-pinned", on);
+  pinBtn.setAttribute("aria-pressed", on);
+  menuBtn.setAttribute("aria-expanded", on);
+  if (!on) setMenu(false); else document.body.classList.add("menu-open");
+};
+menuBtn.addEventListener("click", () => { if (pinned()) { pinBtn.click(); } });
+document.getElementById("authBtn").onclick = () => { if (role === "owner") { role = "visitor"; screen = "home"; } else screen = "login"; render(); };
+document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { role = b.dataset.role; render(); });
+document.querySelectorAll("[data-show]").forEach(b => b.onclick = () => { screen = b.dataset.show; render(); });
+document.querySelectorAll('[data-go="visitor"]').forEach(a => a.onclick = e => { e.preventDefault(); role = "visitor"; screen = "home"; render(); });
+// 글 열기 (목록·이전/다음·이어 읽기 카드 공통)
+function openNote(resume) {
+  screen = "note"; render(); window.scrollTo(0, 0);
+  document.querySelector(".resume-toast")?.remove();
+  if (resume && role === "owner") {
+    // 실제: 브라우저에 저장된 스크롤 위치로 이동한 뒤 알림 표시
+    document.getElementById("h-undo").scrollIntoView();
+    const t = document.createElement("div");
+    t.className = "resume-toast"; t.setAttribute("role", "status");
+    t.innerHTML = '지난번 읽던 위치로 이동했어요 <button>처음부터 읽기</button>';
+    t.querySelector("button").onclick = () => { window.scrollTo(0, 0); t.remove(); };
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+}
+document.querySelectorAll('.recent, .next-prev, .resume-card').forEach(el => el.addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  e.preventDefault(); openNote(!!a.closest(".resume-card"));
+}));
+// 키보드 ← → 로 이전/다음 글 (입력 중일 땐 무시)
+document.addEventListener("keydown", e => {
+  if (screen !== "note" || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") openNote(false);
+});
+
+
+// 읽는 중: 상단 바 숨김/보임 + 읽은 정도 막대
+const topbar = document.querySelector(".topbar");
+const bar = document.getElementById("readProgress");
+let lastY = scrollY;
+addEventListener("scroll", () => {
+  const y = scrollY;
+  const reading = (screen === "note" || screen === "txt") && !document.body.classList.contains("menu-pinned") && !document.body.classList.contains("menu-open");
+  topbar.classList.toggle("tucked", reading && y > lastY && y > 120);
+  lastY = y;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  bar.style.width = reading || screen === "note" || screen === "txt" ? (max > 0 ? (y / max) * 100 : 0) + "%" : "0";
+}, { passive: true });
+
+// 글자 크기: 4단계, 기기마다 저장
+const SCALES = [0.9, 1, 1.15, 1.3];
+let sizeIdx = 1;
+try { const v = Number(localStorage.getItem("sv-font-step")); if (v >= 0 && v < SCALES.length && localStorage.getItem("sv-font-step") !== null) sizeIdx = v; } catch (e) {}
+function applySize() {
+  document.documentElement.style.setProperty("--scale", SCALES[sizeIdx]);
+  document.getElementById("sizeDown").disabled = sizeIdx === 0;
+  document.getElementById("sizeUp").disabled = sizeIdx === SCALES.length - 1;
+  try { localStorage.setItem("sv-font-step", sizeIdx); } catch (e) {}
+}
+document.getElementById("sizeDown").onclick = () => { if (sizeIdx > 0) { sizeIdx--; applySize(); } };
+document.getElementById("sizeUp").onclick = () => { if (sizeIdx < SCALES.length - 1) { sizeIdx++; applySize(); } };
+applySize();
+
+const pub = document.getElementById("pubToggle");
+pub.onchange = () => {
+  const on = pub.checked;
+  document.getElementById("share").classList.toggle("is-public", on);
+  document.getElementById("shareText").innerHTML = on
+    ? "<strong>공개 글</strong>로그인하지 않은 사람도 이 글을 읽을 수 있어요."
+    : "<strong>비공개 글</strong>나만 볼 수 있어요. 공개하면 로그인하지 않은 사람도 읽을 수 있어요.";
+  notes[1].items[1][2] = on; render();
+};
+render();
+</script>
+</body>
+</html>
