@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복기록 색·아이콘 후보 비교</title>
+<meta name="claude:search" content="공부 노트 읽기 서비스 복기록의 디자인 후보를 비교하는 페이지. 눈이 편한 모드(세피아, 크림색 읽기 배경) 후보 7개를 휴대폰 글 화면으로 나란히 보고, 보기 설정 버튼의 눈 아이콘 후보 4개를 PC와 휴대폰 메뉴에서 비교한다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 20px 80px; background: #fff; color: #2B3A48; font: 15px/1.6 "Pretendard Variable", Pretendard, system-ui, sans-serif; word-break: keep-all; }
+  h1 { margin: 0; font-size: 22px; } h2 { margin: 36px 0 4px; font-size: 19px; }
+  p { margin: 0 0 14px; max-width: 760px; color: #56636F; }
+  .grid { display: flex; flex-wrap: wrap; gap: 20px; }
+  .c { width: 262px; } .c.w { width: min(560px, 100%); }
+  .c h3 { margin: 0; font-size: 16px; } .c h3 b { margin-left: 6px; color: #1E7A4C; font-size: 14px; }
+  .c small { display: block; min-height: 66px; margin-bottom: 8px; font-size: 13.5px; line-height: 1.6; color: #56636F; } .c.w small { min-height: 0; }
+  .f { overflow: hidden; border: 1px solid #C5CDD4; border-radius: 14px; }
+  iframe { display: block; border: 0; pointer-events: none; transform-origin: 0 0; }
+  .ph { height: 490px; } .ph iframe { width: 375px; height: 700px; transform: scale(.7); }
+  .top { height: 60px; border-radius: 8px; } .top iframe { width: 700px; height: 90px; transform: scale(.8); }
+</style>
+</head>
+<body>
+<h1>복기록 색·아이콘 후보 비교</h1>
+<h2>1. 눈이 편한 모드 배경</h2>
+<p>파란빛은 흰 화면을 100으로 봤을 때 배경에서 나오는 파란빛의 양이에요. 밝기도 같은 방식이에요. 색 값으로 계산했고 화면마다 조금 달라요.</p>
+<div class="grid" id="colors"></div>
+<h2>2. 보기 설정 아이콘</h2>
+<p>위는 PC 상단, 아래는 휴대폰 하단 줄이에요.</p>
+<div class="grid" id="icons"></div>
+<script>
+const COLORS = [
+  ["옅은 앰버", "FFFAEC", "", "빨강·초록은 거의 두고 파랑만 줄여서 밝은데도 따뜻함. 밀리의서재 아이보리와 같은 방식"],
+  ["밝은 앰버", "FFF8E4", "선택함", "같은 방식으로 파랑을 더 줄임. 노란빛이 분명함"],
+  ["두 번째 시안", "FCF9F0", "", "거의 흰색에 가까운 크림색"],
+  ["밀리의서재 아이보리", "FEFDE5", "", "갖고 계신 캡처에서 뽑은 색. 레몬빛이 살짝 돎"],
+  ["Readium", "FAF4E8", "", "여러 전자책 앱이 쓰는 공개 뷰어 부품의 세피아"],
+  ["Apple Books 세피아", "F8F1E3", "", "2017년에 사용자가 적어 둔 값"],
+  ["Firefox 읽기 모드", "F4ECD8", "", "가장 진한 편. 처음 시안(F7F0DF)보다 진함"],
+];
+const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const url = q => "mockup.html?embed=1&s=note&" + q;
+document.querySelector("#colors").innerHTML = COLORS.map(([n, c, tag, d]) => {
+  const [r, g, b] = [0, 2, 4].map(i => lin(parseInt(c.slice(i, i + 2), 16)));
+  return `<div class="c"><h3>${n}<b>${tag}</b></h3><small>#${c} · 파란빛 ${Math.round(b * 100)} · 밝기 ${Math.round((.2126 * r + .7152 * g + .0722 * b) * 100)}<br>${d}</small><div class="f ph"><iframe tabindex="-1" title="${n}" src="${url("theme=warm&warm=" + c)}"></iframe></div></div>`;
+}).join("");
+document.querySelector("#icons").innerHTML = [["가 + 동그라미", "", "선택함", "PC에서는 가에 동그라미, 휴대폰에서는 가만"], ["눈", "view", "", "선이 단순해 작은 크기에서도 또렷함 (Tabler)"], ["둥근 눈", "view-round", "", "눈동자가 더 큼 (Lucide)"], ["눈 + 톱니", "view-cog", "", "설정이라는 뜻까지 담지만 톱니가 작아 뭉쳐 보임 (Tabler)"], ["안경", "view-glasses", "", "읽기 도구 느낌. 비밀번호 보기 아이콘과 헷갈리지 않음 (Lucide)"]].map(([n, i, tag, d]) =>
+  `<div class="c w"><h3>${n}<b>${tag}</b></h3><small>${d}</small><div class="f top"><iframe tabindex="-1" title="${n} PC" src="${url("theme=light&icon=" + i)}"></iframe></div>
+   <div class="f" style="height:56px;margin-top:8px;border-radius:8px;width:min(338px,100%)"><iframe tabindex="-1" title="${n} 휴대폰" style="width:375px;height:300px;transform:scale(.9) translateY(-239px)" src="${url("theme=light&icon=" + i)}"></iframe></div></div>`).join("");
+</script>
+</body>
+</html>
